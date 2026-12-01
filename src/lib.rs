@@ -1,4 +1,5 @@
 mod converter;
+mod i18n;
 
 use converter::{ConfigFormat, convert, detect};
 use openidea_plugin::{Error, Invocation, NotificationLevel, Plugin, Position, Range, TextEdit, host, register_plugin};
@@ -26,7 +27,7 @@ impl Plugin for SpringConfigConverter {
 register_plugin!(SpringConfigConverter);
 
 fn convert_selection(ctx: &Invocation, target: ConfigFormat) -> Result<(), Error> {
-    let editor = ctx.editor().ok_or("需要打开文件才能转换选区")?;
+    let editor = ctx.editor().ok_or_else(|| i18n::t("Open a file to convert the selection"))?;
     let path = editor.path();
     let selections = editor.selections()?;
     for _ in 0..2 {
@@ -36,7 +37,7 @@ fn convert_selection(ctx: &Invocation, target: ConfigFormat) -> Result<(), Error
             let range = whole_document(&doc.text);
             let source = detect(Some(&path), &doc.text);
             if source == target {
-                return Err(format!("文件已是 {} 格式", target.label()).into());
+                return Err(i18n::tf("The file is already in {format} format", &[("format", target.label())]).into());
             }
             let new_text = convert(&doc.text, source, target).map_err(Error::Failed)?;
             if new_text != doc.text {
@@ -59,7 +60,7 @@ fn convert_selection(ctx: &Invocation, target: ConfigFormat) -> Result<(), Error
             }
         }
         if edits.is_empty() {
-            return Err("选区中没有可转换的配置".into());
+            return Err(i18n::t("No convertible configuration in the selection").into());
         }
         edits.sort_by_key(|edit| edit.range);
         edits.dedup_by(|next, prev| next.range.start < prev.range.end);
@@ -69,8 +70,8 @@ fn convert_selection(ctx: &Invocation, target: ConfigFormat) -> Result<(), Error
                 other?;
                 host::notify(
                     NotificationLevel::Info,
-                    "Spring 配置转换",
-                    &format!("已将选区转换为 {}", target.label()),
+                    &i18n::t("Spring Config Converter"),
+                    &i18n::tf("Converted the selection to {format}", &[("format", target.label())]),
                 );
                 return Ok(());
             }
@@ -80,28 +81,32 @@ fn convert_selection(ctx: &Invocation, target: ConfigFormat) -> Result<(), Error
 }
 
 fn convert_file(ctx: &Invocation, target: ConfigFormat) -> Result<(), Error> {
-    let project = ctx.project().ok_or("需要打开项目才能转换文件")?;
+    let project = ctx.project().ok_or_else(|| i18n::t("Open a project to convert files"))?;
     let path = ctx
         .selected_paths()
         .into_iter()
         .next()
         .or_else(|| ctx.editor().map(|editor| editor.path()))
-        .ok_or("请先选中配置文件")?;
+        .ok_or_else(|| i18n::t("Select a configuration file first"))?;
     let text = project.read_file(&path)?;
     let source = detect(Some(&path), &text);
     if source == target {
-        return Err(format!("文件已是 {} 格式", target.label()).into());
+        return Err(i18n::tf("The file is already in {format} format", &[("format", target.label())]).into());
     }
     let converted = convert(&text, source, target).map_err(Error::Failed)?;
     let target_path = with_extension(&path, target.extension());
     if project.exists(&target_path)? {
-        return Err(format!("目标文件 {} 已存在，未覆盖", file_name(&target_path)).into());
+        return Err(i18n::tf(
+            "Target file {file} already exists; not overwritten",
+            &[("file", file_name(&target_path))],
+        )
+        .into());
     }
     project.write_file(&target_path, &converted)?;
     host::notify(
         NotificationLevel::Info,
-        "Spring 配置转换",
-        &format!("已生成 {}", file_name(&target_path)),
+        &i18n::t("Spring Config Converter"),
+        &i18n::tf("Generated {file}", &[("file", file_name(&target_path))]),
     );
     Ok(())
 }

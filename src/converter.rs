@@ -1,3 +1,4 @@
+use crate::i18n;
 use serde_yaml::{Mapping, Value as YamlValue};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +75,7 @@ fn is_kv_line(line: &str) -> bool {
 pub fn convert(text: &str, from: ConfigFormat, to: ConfigFormat) -> Result<String, String> {
     let root = parse(text, from)?;
     if matches!(&root, Value::Map(map) if map.is_empty()) {
-        return Err("未找到可转换的键值配置".to_string());
+        return Err(i18n::t("No convertible key-value configuration found"));
     }
     let normalized = normalize(root);
     render(&normalized, to)
@@ -89,12 +90,12 @@ fn parse(text: &str, format: ConfigFormat) -> Result<Value, String> {
 }
 
 fn parse_yaml(text: &str) -> Result<Value, String> {
-    let loaded: YamlValue = serde_yaml::from_str(text).map_err(|e| format!("YAML 解析失败: {e}"))?;
+    let loaded: YamlValue = serde_yaml::from_str(text).map_err(|e| i18n::tf("YAML parsing failed: {error}", &[("error", &e.to_string())]))?;
     if loaded.is_null() {
         return Ok(Value::Map(Vec::new()));
     }
     let YamlValue::Mapping(mapping) = loaded else {
-        return Err("YAML 顶层必须是键值映射".to_string());
+        return Err(i18n::t("YAML top level must be a key-value mapping"));
     };
     let mut result = Vec::with_capacity(mapping.len());
     for (key, value) in mapping {
@@ -108,7 +109,7 @@ fn yaml_key(key: YamlValue) -> Result<String, String> {
         YamlValue::String(s) => Ok(s),
         YamlValue::Number(n) => Ok(n.to_string()),
         YamlValue::Bool(b) => Ok(b.to_string()),
-        _ => Err("YAML 键必须是标量".to_string()),
+        _ => Err(i18n::t("YAML keys must be scalars")),
     }
 }
 
@@ -139,10 +140,10 @@ fn parse_flat(text: &str, separator: char, lowercase: bool, properties: bool) ->
         }
         let split = if properties { find_unescaped_eq(line) } else { line.find('=') };
         let Some(index) = split else {
-            return Err(format!("无效的键值行: {line}"));
+            return Err(i18n::tf("Invalid key-value line: {line}", &[("line", line)]));
         };
         if index == 0 {
-            return Err(format!("无效的键值行: {line}"));
+            return Err(i18n::tf("Invalid key-value line: {line}", &[("line", line)]));
         }
         has_entry = true;
         let key = line[..index].trim();
@@ -156,12 +157,12 @@ fn parse_flat(text: &str, separator: char, lowercase: bool, properties: bool) ->
         insert(&mut root, &split_key(&key, separator), value);
     }
     if !has_entry {
-        return Err("未找到有效的 KEY=VALUE 行".to_string());
+        return Err(i18n::t("No valid KEY=VALUE lines found"));
     }
     Ok(Value::Map(root))
 }
 
-/// 找到第一个未被反斜杠转义的 '='（Properties 键可含转义的 \=）。
+/// Finds the first '=' not escaped by a backslash (Properties keys may contain an escaped \=).
 fn find_unescaped_eq(line: &str) -> Option<usize> {
     let mut escaped = false;
     for (i, c) in line.char_indices() {
@@ -178,8 +179,8 @@ fn find_unescaped_eq(line: &str) -> Option<usize> {
     None
 }
 
-/// Java Properties 反转义：\n \r \t \f \\ 及其他字符按 Java 规则解析；
-/// \uXXXX 解码为 Unicode 码点（含 UTF-16 代理对），畸形转义返回错误。
+/// Java Properties unescaping: \n \r \t \f \\ and other characters follow Java rules;
+/// \uXXXX decodes to a Unicode code point (UTF-16 surrogate pairs included); malformed escapes return an error.
 fn unescape_property(text: &str) -> Result<String, String> {
     let mut out = String::with_capacity(text.len());
     let mut rest: std::iter::Peekable<std::str::Chars<'_>> = text.chars().peekable();
@@ -189,7 +190,7 @@ fn unescape_property(text: &str) -> Result<String, String> {
             continue;
         }
         let Some(next) = rest.next() else {
-            return Err("Properties 末尾存在孤立反斜杠".to_string());
+            return Err(i18n::t("Dangling backslash at the end of Properties"));
         };
         match next {
             'n' => out.push('\n'),
@@ -200,28 +201,34 @@ fn unescape_property(text: &str) -> Result<String, String> {
             'u' => {
                 let first = read_hex4(&mut rest, "u")?;
                 let code = if (0xD800..=0xDBFF).contains(&first) {
-                    // 高位代理：必须紧跟 \uDC00-\uDFFF 低位代理。
+                    // High surrogate: must be followed by a \uDC00-\uDFFF low surrogate.
                     let after_high = rest.next();
                     let marker = rest.next();
                     if after_high != Some('\\') || marker != Some('u') {
-                        return Err(format!("高位代理 {first:04X} 后应为 \\u，实际为 {after_high:?}{marker:?}"));
+                        return Err(i18n::tf(
+                            "Expected \\u after high surrogate {code}, found {found}",
+                            &[
+                                ("code", &format!("{first:04X}")),
+                                ("found", &format!("{after_high:?}{marker:?}")),
+                            ],
+                        ));
                     }
                     let second = read_hex4(&mut rest, "u")?;
                     if !(0xDC00..=0xDFFF).contains(&second) {
-                        return Err(format!("无效的 Unicode 低位代理 {second:04X}"));
+                        return Err(i18n::tf("Invalid Unicode low surrogate {code}", &[("code", &format!("{second:04X}"))]));
                     }
                     0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00)
                 } else if (0xDC00..=0xDFFF).contains(&first) {
-                    return Err(format!("孤立的 Unicode 低位代理 {first:04X}"));
+                    return Err(i18n::tf("Lone Unicode low surrogate {code}", &[("code", &format!("{first:04X}"))]));
                 } else {
                     first
                 };
                 let ch = char::from_u32(code)
-                    .ok_or_else(|| format!("无效的 Unicode 码点 {code:04X}"))?;
+                    .ok_or_else(|| i18n::tf("Invalid Unicode code point {code}", &[("code", &format!("{code:04X}"))]))?;
                 out.push(ch);
             }
             other => {
-                // Java: 未知转义忽略反斜杠，但 = : 空格需保留（由调用方转义）。
+                // Java: unknown escapes drop the backslash, but = : and space are kept (escaped by the caller).
                 out.push(other);
             }
         }
@@ -229,16 +236,19 @@ fn unescape_property(text: &str) -> Result<String, String> {
     Ok(out)
 }
 
-/// 读取 \u 后的四位十六进制数字。
+/// Reads the four hex digits after \u.
 fn read_hex4<I: Iterator<Item = char>>(chars: &mut std::iter::Peekable<I>, kind: &str) -> Result<u32, String> {
     let mut value = 0u32;
     for _ in 0..4 {
         let digit = chars
             .next()
-            .ok_or_else(|| format!("\\{kind} 转义的十六进制位数不足"))?;
-        let n = digit
-            .to_digit(16)
-            .ok_or_else(|| format!("\\{kind} 转义含非法十六进制字符 {digit:?}"))?;
+            .ok_or_else(|| i18n::tf("Not enough hex digits in \\{kind} escape", &[("kind", kind)]))?;
+        let n = digit.to_digit(16).ok_or_else(|| {
+            i18n::tf(
+                "Invalid hex character {digit} in \\{kind} escape",
+                &[("kind", kind), ("digit", &format!("{digit:?}"))],
+            )
+        })?;
         value = value * 16 + n;
     }
     Ok(value)
@@ -324,13 +334,13 @@ fn render(root: &Value, format: ConfigFormat) -> Result<String, String> {
     match format {
         ConfigFormat::Yaml => {
             let scalar = coerce(root);
-            serde_yaml::to_string(&scalar).map_err(|e| format!("YAML 生成失败: {e}"))
+            serde_yaml::to_string(&scalar).map_err(|e| i18n::tf("YAML generation failed: {error}", &[("error", &e.to_string())]))
         }
         ConfigFormat::Properties | ConfigFormat::Env => {
             let mut entries = Vec::new();
             walk(&[], root, &mut entries, format == ConfigFormat::Env);
             if entries.is_empty() {
-                return Err("未找到可转换的键值配置".to_string());
+                return Err(i18n::t("No convertible key-value configuration found"));
             }
             Ok(entries
                 .into_iter()
@@ -344,7 +354,7 @@ fn render(root: &Value, format: ConfigFormat) -> Result<String, String> {
     }
 }
 
-/// Java Properties 键：等号、冒号、空格与控制字符需转义。
+/// Java Properties key: equals, colon, space and control characters must be escaped.
 fn escape_property_key(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     for c in key.chars() {
@@ -363,7 +373,7 @@ fn escape_property_key(key: &str) -> String {
     out
 }
 
-/// Java Properties 值：反斜杠与控制字符转义；行首空格需前置反斜杠以免被忽略。
+/// Java Properties value: backslash and control characters are escaped; a leading space gets a backslash so it is not dropped.
 fn escape_property_value(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut at_start = true;

@@ -109,6 +109,7 @@ name = "openidea-plugin-spring-config-converter"
 version = "0.1.0"
 dependencies = [
  "openidea-plugin",
+ "serde_json",
  "serde_yaml",
 ]
 
