@@ -1,10 +1,10 @@
 id = "edc.spring-config-converter"
 name = "Spring Config Converter"
 version = "0.1.6"
-description = "Spring Boot 配置格式转换：YAML / Properties / ENV 互转，遵循 Relaxed Binding 规则。"
+description = "Spring Boot configuration converter: YAML / Properties / ENV, following Relaxed Binding rules."
 authors = ["edc"]
 license = "Apache-2.0"
-change-notes = "0.1.6 — 修复 Properties Unicode 转义解码，添加插件图标。"
+change-notes = "0.1.6 — Fixed Properties Unicode escape decoding; added the plugin icon."
 categories = ["tools"]
 icon = "icons/spring-config.svg"
 icon-dark = "icons/spring-config-dark.svg"
@@ -17,78 +17,78 @@ required = ["editor.read", "editor.write", "project.read", "project.write"]
 
 [[contributes.commands]]
 id = "to-yaml"
-title = "Spring 配置转换: 转换为 YAML"
-category = "Spring 配置转换"
+title = "Spring Config Converter: Convert to YAML"
+category = "Spring Config Converter"
 
 [[contributes.commands]]
 id = "to-properties"
-title = "Spring 配置转换: 转换为 Properties"
-category = "Spring 配置转换"
+title = "Spring Config Converter: Convert to Properties"
+category = "Spring Config Converter"
 
 [[contributes.commands]]
 id = "to-env"
-title = "Spring 配置转换: 转换为 ENV"
-category = "Spring 配置转换"
+title = "Spring Config Converter: Convert to ENV"
+category = "Spring Config Converter"
 
 [[contributes.commands]]
 id = "file-to-yaml"
-title = "Spring 配置转换: 当前文件转 YAML"
-category = "Spring 配置转换"
+title = "Spring Config Converter: Convert current file to YAML"
+category = "Spring Config Converter"
 
 [[contributes.commands]]
 id = "file-to-properties"
-title = "Spring 配置转换: 当前文件转 Properties"
-category = "Spring 配置转换"
+title = "Spring Config Converter: Convert current file to Properties"
+category = "Spring Config Converter"
 
 [[contributes.commands]]
 id = "file-to-env"
-title = "Spring 配置转换: 当前文件转 ENV"
-category = "Spring 配置转换"
+title = "Spring Config Converter: Convert current file to ENV"
+category = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "editor.context"
 command = "to-yaml"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "editor.context"
 command = "to-properties"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "editor.context"
 command = "to-env"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "file-to-yaml"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "file-to-properties"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "file-to-env"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "file-to-yaml"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "file-to-properties"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "file-to-env"
-submenu = "Spring 配置转换"
+submenu = "Spring Config Converter"
 
 [[contributes.keymaps]]
 command = "to-yaml"
